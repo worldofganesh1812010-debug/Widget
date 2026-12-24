@@ -1,49 +1,22 @@
 name: Build Mini Clock APK
-
 on:
   push:
-    branches: [main]
-    paths:
-      - 'ClockWidget.zip'
-      - '.github/workflows/build.yml'
   workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: mini-clock-apk
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      - name: Unzip the source
-        run: unzip -o -q ClockWidget.zip
-
+      - run: unzip -o ClockWidget.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
-      - name: Use the pinned debug signing key
-        run: |
-          mkdir -p ~/.android
-          cp .github/signing/debug.keystore ~/.android/debug.keystore
-
-      - name: Build debug APK
-        run: gradle -p ClockWidget assembleDebug --no-daemon
-
+      - run: gradle -p ClockWidget assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: MiniClock-debug
           path: ClockWidget/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
