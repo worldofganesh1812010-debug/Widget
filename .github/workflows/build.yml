@@ -7,11 +7,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip the newest ClockWidget zip
+        with:
+          fetch-depth: 0   # full history, to tell which zip was uploaded last
+      - name: Unzip the most recently uploaded zip
         run: |
-          ZIP=$(ls -t ClockWidget*.zip | head -n 1)
+          shopt -s nullglob nocaseglob
+          ZIP=""
+          NEWEST=0
+          for f in *.zip; do
+            T=$(git log -1 --format=%ct -- "$f")
+            if [ "${T:-0}" -gt "$NEWEST" ]; then NEWEST=$T; ZIP=$f; fi
+          done
+          if [ -z "$ZIP" ]; then echo "::error::No zip file in the repository"; exit 1; fi
           echo "Using $ZIP"
-          unzip -o -q "$ZIP"
+          rm -rf project
+          unzip -q "./$ZIP" -d project
+          SETTINGS=$(find project -name 'settings.gradle*' -not -path '*/__MACOSX/*' | head -n 1)
+          if [ -z "$SETTINGS" ]; then echo "::error::No Android project inside $ZIP"; exit 1; fi
+          echo "PROJECT=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,8 +36,8 @@ jobs:
         run: |
           mkdir -p ~/.android
           cp .github/signing/debug.keystore ~/.android/debug.keystore
-      - run: gradle -p ClockWidget assembleDebug --no-daemon
+      - run: gradle -p "$PROJECT" assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: MiniClock-debug
-          path: ClockWidget/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT }}/app/build/outputs/apk/debug/app-debug.apk
